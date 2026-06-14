@@ -7,6 +7,7 @@ Estudiante:  Jeronimo Clinaz
 Empresa:     Cooperativa de Trabajo Lawal
 Profesora:   Silvina Scime
 Proyecto:    entrelin[IA]s  (https://entrelinias.vercel.app/)
+Repositorio: https://github.com/JeronimoC23/alertas-territoriales
 Practica pre-profesional - Ciencia de Datos
 
 
@@ -205,6 +206,10 @@ Metricas adicionales:    accuracy, precision por clase, matriz de confusion.
 6. REPRODUCIBILIDAD
 --------------------------------------------------------------------------------
 
+    Codigo y artefactos: https://github.com/JeronimoC23/alertas-territoriales
+
+    git clone https://github.com/JeronimoC23/alertas-territoriales
+    cd alertas-territoriales
     python -m venv .venv && source .venv/bin/activate
     pip install -r requirements.txt
     cp .env.example .env            # DATABASE_URL + BOLETIN_OFICIAL_DATA_DIR
