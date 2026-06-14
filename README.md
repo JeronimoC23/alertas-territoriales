@@ -94,27 +94,3 @@ python -m src.evaluate        # métricas, comparación vs baseline y figuras
 Modelo seleccionado **logreg con umbral 0.45**: cumple las metas **F1 ≥ 0.70** y
 **recall ≥ 0.80**, superando al baseline por reglas. Dataset: 81 publicaciones
 (36 alerta / 45 no-alerta).
-
-## Cronograma (MVP — 4 semanas)
-
-| Etapa | Descripción | Fechas |
-|------:|-------------|--------|
-| 1 | Obtención y limpieza de datos | 11–14/05 |
-| 2 | Análisis exploratorio (EDA) | 15–18/05 |
-| 3 | Feature engineering | 19–21/05 |
-| 4 | Entrenamiento de modelos | 22–25/05 |
-| 5 | Evaluación y selección | 26–27/05 |
-| 6 | Documentación y visualizaciones | 28–29/05 |
-| 7 | Presentación final | 30/05 |
-
-Fecha límite de entrega: **05/06/2026**.
-
-## Entregables
-
-- [ ] Jupyter Notebook con código comentado
-- [ ] Dataset limpio y procesado
-- [ ] Informe técnico con metodología y resultados ([`reports/informe_tecnico.md`](reports/informe_tecnico.md))
-- [ ] Visualizaciones claras y profesionales
-- [ ] Presentación de resultados (slides)
-
-> Idea final: publicar el repo con los modelos entrenados.
