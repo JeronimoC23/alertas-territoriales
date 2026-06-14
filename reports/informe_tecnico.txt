@@ -67,6 +67,17 @@ Metricas adicionales:    accuracy, precision por clase, matriz de confusion.
     Dataset moderadamente balanceado; igualmente se usa class_weight='balanced'
     en los modelos que lo soportan.
 
+2.5 Estadio del proyecto (aclaracion sobre el dataset)
+    entrelin[IA]s se encuentra en una etapa de DEMO / MVP. El proyecto aun no
+    alcanzo la financiacion necesaria para montar la ingenieria de datos adecuada
+    que permita ampliar el dataset (ingesta masiva y continua del Boletin Oficial,
+    almacenamiento y procesamiento a escala). Por ese motivo este trabajo se realizo
+    sobre el DATASET DE DEMO disponible (~80 publicaciones).
+    En consecuencia, el objetivo de esta etapa es VALIDAR EL ENFOQUE y dejar el
+    pipeline end-to-end funcionando y reproducible; los resultados son la linea de
+    base para escalar cuando el proyecto cuente con los recursos para una ingenieria
+    de datos completa y un dataset mas grande (y, deseablemente, etiquetado humano).
+
 
 --------------------------------------------------------------------------------
 3. METODOLOGIA
@@ -175,6 +186,9 @@ Metricas adicionales:    accuracy, precision por clase, matriz de confusion.
 5.2 Limitaciones
     - Dataset chico (~80 publicaciones): las metricas tienen varianza; conviene
       reportarlas con validacion cruzada (como aqui) y no con un unico split.
+    - Es el DATASET DE DEMO del proyecto (ver 2.5): entrelin[IA]s todavia no cuenta
+      con la financiacion para la ingenieria de datos que permita ampliarlo, por lo
+      que estos resultados validan el enfoque pero no son aun de escala productiva.
     - Etiquetado por reglas sobre el mismo texto que ve el modelo: el desempeno
       reportado es un techo optimista; valida el enfoque pero no sustituye una
       evaluacion con etiquetas humanas.
