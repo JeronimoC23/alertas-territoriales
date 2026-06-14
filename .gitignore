@@ -1,0 +1,30 @@
+# Entorno / secrets
+.env
+.venv/
+venv/
+
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.ipynb_checkpoints/
+
+# Datos pesados / locales (mantener .gitkeep)
+data/raw/*
+data/interim/*
+!data/**/.gitkeep
+*.db
+*.sqlite3
+
+# Modelos entrenados
+*.pkl
+*.joblib
+models/
+
+# Notebooks: salidas (opcional, descomentar si se versiona limpio)
+# *.ipynb
+
+# SO / editor
+.DS_Store
+.vscode/
+.idea/

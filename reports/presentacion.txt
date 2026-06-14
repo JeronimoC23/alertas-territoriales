@@ -1,0 +1,133 @@
+================================================================================
+PRESENTACION DE RESULTADOS  (guion por diapositiva)
+Detector de alertas territoriales en el Boletin Oficial
+================================================================================
+Sugerencia: ~11 slides, una idea por slide. Donde dice [FIGURA] insertar la
+imagen indicada de reports/figures/.
+
+
+--------------------------------------------------------------------------------
+SLIDE 1 - PORTADA
+--------------------------------------------------------------------------------
+Titulo:    Detector de alertas territoriales en el Boletin Oficial
+Subtitulo: Clasificacion de texto para priorizar alertas ambientales/territoriales
+Jeronimo Clinaz - Cooperativa de Trabajo Lawal - Prof. Silvina Scime
+Proyecto entrelin[IA]s  (entrelinias.vercel.app)
+
+
+--------------------------------------------------------------------------------
+SLIDE 2 - EL PROBLEMA
+--------------------------------------------------------------------------------
+- El Boletin Oficial publica cientos de normas; leerlas todas a mano no escala.
+- Muchas decisiones afectan a comunidades patagonicas: ambiente, territorio,
+  recursos naturales, energia, mineria, agro, presupuesto.
+- Necesitamos detectar automaticamente cuales merecen una ALERTA.
+
+Frase clave: "Reducir el volumen de lectura manual y no dejar pasar lo importante."
+
+
+--------------------------------------------------------------------------------
+SLIDE 3 - OBJETIVO (SMART)
+--------------------------------------------------------------------------------
+- Modelo de clasificacion binaria: es_alerta_territorial (si / no).
+- Primer filtro para priorizar revision humana y futuras alertas Telegram/WhatsApp.
+- Metas medibles:
+      Metrica principal: F1-score de la clase "alerta".
+      F1 >= 0.70   y   recall >= 0.80   (superando un baseline por reglas).
+
+
+--------------------------------------------------------------------------------
+SLIDE 4 - LOS DATOS
+--------------------------------------------------------------------------------
+- Fuente: publicaciones del Boletin procesadas por entrelin[IA]s (JSON).
+- Esquema propio en PostgreSQL: publicaciones + etiquetas + vista dataset_modelo.
+- 81 publicaciones unicas; sin faltantes en los campos de texto.
+- Campos de entrada: titulo, extracto, resumen, tags (+ tema, es_patagonia).
+
+[FIGURA] balance_clases.png   (36 alerta / 45 no-alerta - 44% positivos)
+
+
+--------------------------------------------------------------------------------
+SLIDE 5 - COMO ETIQUETAMOS (target)
+--------------------------------------------------------------------------------
+- Etiquetado por reglas (label_source = 'regla').
+- Regla RICA (target): tema de alerta  O  >= 2 sub-temas por keyword en campos
+  curados (titulo+extracto+resumen+tags).
+- Regla SIMPLE (baseline): solo por tema = "primer filtro ingenuo".
+- El modelo debe SUPERAR a ese baseline (sobre todo en recall).
+
+Nota: para produccion -> migrar a etiquetas manuales/LLM (la tabla ya lo soporta).
+
+
+--------------------------------------------------------------------------------
+SLIDE 6 - ANALISIS EXPLORATORIO (EDA)
+--------------------------------------------------------------------------------
+- Las alertas se concentran en pocos temas (energia, agro, mineria, ambiente,
+  presupuesto) -> tema es una feature fuerte.
+- Vocabulario de "alerta" claramente distinto del de "no-alerta".
+
+[FIGURA] distribucion_tema.png        (izquierda)
+[FIGURA] top_terminos.png             (derecha)
+
+
+--------------------------------------------------------------------------------
+SLIDE 7 - FEATURE ENGINEERING
+--------------------------------------------------------------------------------
+- Limpieza: minusculas, sin acentos/puntuacion/numeros, sin stopwords ES.
+- TF-IDF uni+bigramas (1123 terminos) + one-hot de tema (21) + flag es_patagonia.
+- Matriz final: 81 x 1145 features.
+- Todo en un ColumnTransformer -> sin fuga de datos en la validacion cruzada.
+
+
+--------------------------------------------------------------------------------
+SLIDE 8 - MODELADO Y VALIDACION
+--------------------------------------------------------------------------------
+- Candidatos: Regresion Logistica, Naive Bayes, LinearSVC, Random Forest.
+- Validacion cruzada estratificada 5-fold (predicciones out-of-fold).
+- Ajuste de umbral en la Regresion Logistica para favorecer recall >= 0.80.
+
+
+--------------------------------------------------------------------------------
+SLIDE 9 - RESULTADOS
+--------------------------------------------------------------------------------
+Sistema                  F1      Recall   Precision   Accuracy
+logreg (umbral 0.45)    0.845   0.833     0.857       0.864   <- SELECCIONADO
+naive_bayes             0.831   0.750     0.931       0.864
+linear_svc              0.788   0.722     0.867       0.827
+baseline por reglas     0.780   0.639     1.000       0.840
+random_forest           0.528   0.389     0.824       0.691
+
+>>> Metas CUMPLIDAS:  F1 = 0.845 (>=0.70)   y   recall = 0.833 (>=0.80)
+
+[FIGURA] comparacion_modelos.png
+
+
+--------------------------------------------------------------------------------
+SLIDE 10 - MODELO vs BASELINE + MATRIZ DE CONFUSION
+--------------------------------------------------------------------------------
+- El baseline por tema no deja pasar falsos positivos (precision 1.0) pero pierde
+  1 de cada 3 alertas (recall 0.64).
+- El modelo eleva el recall a 0.83 y el F1 a 0.85: detecta mas alertas reales.
+- Matriz: 40 VN, 30 VP, 5 FP, 6 FN (6 alertas no detectadas a seguir reduciendo).
+
+[FIGURA] matriz_confusion_logreg_umbral=0.45.png
+
+
+--------------------------------------------------------------------------------
+SLIDE 11 - CONCLUSIONES Y PROXIMOS PASOS
+--------------------------------------------------------------------------------
+Conclusiones:
+- Regresion Logistica (umbral 0.45) cumple las metas y supera al baseline.
+- Modelo explicable y reproducible end-to-end (pipeline en src/).
+
+Limitaciones:
+- Dataset chico (~80) y etiquetado por reglas -> desempeno es un techo optimista.
+
+Proximos pasos:
+- Mas datos + etiquetas manuales/LLM.
+- Integrar como primer filtro de alertas Telegram/WhatsApp.
+- Publicar el repo con los modelos entrenados.
+
+================================================================================
+GRACIAS  -  Preguntas
+================================================================================

@@ -1,0 +1,213 @@
+================================================================================
+INFORME TECNICO
+Detector de alertas territoriales/ambientales en el Boletin Oficial
+================================================================================
+
+Estudiante:  Jeronimo Clinaz
+Empresa:     Cooperativa de Trabajo Lawal
+Profesora:   Silvina Scime
+Proyecto:    entrelin[IA]s  (https://entrelinias.vercel.app/)
+Practica pre-profesional - Ciencia de Datos
+
+
+--------------------------------------------------------------------------------
+1. INTRODUCCION Y OBJETIVO
+--------------------------------------------------------------------------------
+
+entrelin[IA]s procesa publicaciones del Boletin Oficial de la Republica Argentina
+y las reescribe en lenguaje claro. Sobre ese material, este proyecto desarrolla y
+evalua un modelo de clasificacion de texto que identifica si una publicacion debe
+generar una ALERTA TERRITORIAL/AMBIENTAL para comunidades patagonicas (decisiones
+sobre ambiente, territorio, recursos naturales, energia, mineria, agro o
+presupuesto).
+
+El modelo funciona como PRIMER FILTRO para priorizar la revision humana y futuras
+alertas por Telegram/WhatsApp. No reemplaza el criterio humano: reduce el volumen
+de lectura manual.
+
+Tipo de problema:   clasificacion binaria (es_alerta_territorial) + analisis
+                    exploratorio.
+Metrica principal:  F1-score de la clase "alerta".
+Metas (objetivo SMART):  F1 >= 0.70  y  recall >= 0.80, superando un baseline por
+                         reglas.
+Metricas adicionales:    accuracy, precision por clase, matriz de confusion.
+
+
+--------------------------------------------------------------------------------
+2. DATOS
+--------------------------------------------------------------------------------
+
+2.1 Fuente
+    Archivos JSON generados por entrelin[IA]s (proyecto boletin_oficial):
+      - data/articulos/*.json  : una publicacion completa por archivo
+                                 (titulo, resumen, texto original, tags, metadata).
+      - data/noticias/*.json   : feed diario con extracto, seccion y tags.
+    Se unieron ambas fuentes por id (con respaldo por slug).
+
+2.2 Esquema propio (PostgreSQL)
+    Se diseno un esquema relacional (db/schema.sql) con:
+      - publicaciones : una fila por publicacion (texto + metadatos + senal
+                        geografica provincia / es_patagonia).
+      - etiquetas     : etiqueta objetivo es_alerta_territorial, con trazabilidad
+                        del origen (regla / manual / llm) y revision humana.
+      - dataset_modelo: vista (join) plana, lista para pandas/scikit-learn.
+
+2.3 Volumen y calidad
+    - 82 articulos de origen; 81 publicaciones unicas tras deduplicar un id
+      repetido (decreto-186-2025).
+    - Sin valores faltantes en los campos de entrada (titulo, extracto, resumen,
+      texto_original).
+    - Longitud media del texto curado limpio: ~85 palabras por publicacion.
+    - Senal patagonica explicita: 4 publicaciones (escasa -> se usa como flag
+      auxiliar, no como filtro duro).
+
+2.4 Balance de clases  (Figura: balance_clases.png)
+    - alerta     : 36 publicaciones (44.4 %)
+    - no-alerta  : 45 publicaciones (55.6 %)
+    Dataset moderadamente balanceado; igualmente se usa class_weight='balanced'
+    en los modelos que lo soportan.
+
+
+--------------------------------------------------------------------------------
+3. METODOLOGIA
+--------------------------------------------------------------------------------
+
+3.1 Pipeline (codigo en src/, reproducible end-to-end)
+    ingest.py   : JSON -> normalizacion -> tabla publicaciones (deduplica por id,
+                  deriva provincia / es_patagonia con un diccionario de toponimos
+                  patagonicos).
+    labeling.py : genera la etiqueta objetivo por reglas y la persiste en etiquetas.
+    features.py : limpieza de texto + TF-IDF + features categoricas.
+    train.py    : entrenamiento, validacion cruzada y seleccion del modelo.
+    evaluate.py : metricas, comparacion vs baseline y figuras.
+
+3.2 Etiquetado (criterio del target)
+    Decision del proyecto: label_source = 'regla' (etiquetado automatico).
+    Se usaron DOS reglas de distinta fuerza para que la comparacion no sea trivial:
+
+      - Regla RICA (ground truth, lo que aprende el modelo):
+        es_alerta = (tema del Boletin es de alerta)  O
+                    (aparecen >= 2 sub-temas territoriales/ambientales por palabra
+                     clave en los campos curados: titulo + extracto + resumen + tags).
+        Se excluye el texto legal completo porque dispara casi todas las keywords
+        ("fondo", "agua", "suelo"...) y degeneraria la etiqueta.
+
+      - Regla SIMPLE (baseline):
+        es_alerta = (tema del Boletin es de alerta).  Es el "primer filtro ingenuo".
+
+    NOTA METODOLOGICA: como las etiquetas se derivan por reglas sobre el mismo texto
+    que ve el modelo, el techo de desempeno es alto. El valor real esta en (a)
+    generalizar el patron via TF-IDF mas alla de las keywords exactas y (b) superar
+    al baseline por-tema (sobre todo en recall). Para produccion conviene migrar a
+    etiquetas manuales/LLM; la tabla etiquetas ya soporta ese cambio (label_source).
+
+3.3 Limpieza y normalizacion de texto
+    minusculas -> sin acentos -> solo letras (se quitan numeros/puntuacion) ->
+    se eliminan tokens cortos y stopwords en espanol. El texto del modelo concatena
+    titulo + extracto + resumen + tags (no el texto legal completo).
+
+3.4 Feature engineering  (Figura: top_terminos.png)
+    - TF-IDF uni+bigramas (min_df=2, max_df=0.9, sublinear_tf=True): 1123 terminos.
+    - One-hot de tema: 21 categorias.
+    - Flag numerico es_patagonia: 1 columna.
+    - Matriz final: 81 x 1145 features. Todo encapsulado en un ColumnTransformer
+      para que el vectorizador se ajuste DENTRO de la validacion cruzada (sin fuga
+      de datos).
+
+3.5 Modelos y validacion
+    Candidatos: Regresion Logistica, Naive Bayes multinomial, LinearSVC y Random
+    Forest, sobre el mismo pipeline de features.
+    Validacion: cross-validation estratificada de 5 folds con predicciones
+    out-of-fold (cada publicacion se predice cuando esta fuera de su fold) ->
+    metricas estables sobre todo el dataset pese al tamano chico (~80 registros).
+    Ajuste de umbral: sobre la Regresion Logistica (que entrega probabilidades) se
+    busca el menor umbral que logra recall >= 0.80 maximizando F1.
+
+
+--------------------------------------------------------------------------------
+4. RESULTADOS
+--------------------------------------------------------------------------------
+
+4.1 Tabla comparativa - clase "alerta" (CV 5-fold estratificada)
+    (Figura: comparacion_modelos.png)
+
+    Sistema                  F1      Recall   Precision   Accuracy
+    ----------------------  ------  -------  ----------  ---------
+    logreg (umbral 0.45)    0.845   0.833     0.857       0.864     <- SELECCIONADO
+    naive_bayes             0.831   0.750     0.931       0.864
+    logreg (umbral 0.50)    0.800   0.722     0.897       0.840
+    linear_svc              0.788   0.722     0.867       0.827
+    baseline por reglas     0.780   0.639     1.000       0.840
+    random_forest           0.528   0.389     0.824       0.691
+
+4.2 Cumplimiento de metas
+    Meta:        F1 >= 0.70   y   recall >= 0.80
+    Resultado:   F1 = 0.845   y   recall = 0.833   -> METAS CUMPLIDAS.
+
+4.3 Modelo vs baseline por reglas
+    El baseline por tema tiene precision 1.000 (todo lo que marca como alerta lo es,
+    por construccion) pero recall bajo (0.639): se pierde 1 de cada 3 alertas. El
+    modelo seleccionado eleva el recall a 0.833 y mejora el F1 (0.845 vs 0.780),
+    que es justamente lo que pide el objetivo: no dejar pasar alertas.
+
+4.4 Matriz de confusion del modelo seleccionado
+    (Figura: matriz_confusion_logreg_umbral=0.45.png)
+
+                       Prediccion: no-alerta   Prediccion: alerta
+    Real: no-alerta             40 (VN)               5 (FP)
+    Real: alerta                 6 (FN)              30 (VP)
+
+    - 6 falsos negativos (alertas no detectadas): es la metrica a seguir reduciendo.
+    - 5 falsos positivos: costo bajo (solo implica revision humana de mas).
+
+
+--------------------------------------------------------------------------------
+5. CONCLUSIONES
+--------------------------------------------------------------------------------
+
+5.1 Modelo seleccionado
+    Regresion Logistica sobre TF-IDF + tema (one-hot) + es_patagonia, con umbral de
+    decision 0.45 ajustado para favorecer recall. Cumple las dos metas del objetivo
+    SMART y supera al baseline por reglas en F1 y recall. Es ademas un modelo
+    explicable (se pueden inspeccionar los terminos de mayor peso). Se persiste en
+    models/modelo_alertas.joblib (pipeline + umbral).
+
+5.2 Limitaciones
+    - Dataset chico (~80 publicaciones): las metricas tienen varianza; conviene
+      reportarlas con validacion cruzada (como aqui) y no con un unico split.
+    - Etiquetado por reglas sobre el mismo texto que ve el modelo: el desempeno
+      reportado es un techo optimista; valida el enfoque pero no sustituye una
+      evaluacion con etiquetas humanas.
+    - Senal patagonica escasa (4 casos): hoy aporta poco; mejorara con mas datos.
+
+5.3 Proximos pasos
+    - Aumentar el volumen de datos y migrar a etiquetas manuales/LLM (label_source).
+    - Re-evaluar y, si corresponde, probar modelos mas expresivos.
+    - Integrar el modelo como primer filtro de las alertas por Telegram/WhatsApp.
+    - Publicar el repositorio con los modelos entrenados.
+
+
+--------------------------------------------------------------------------------
+6. REPRODUCIBILIDAD
+--------------------------------------------------------------------------------
+
+    python -m venv .venv && source .venv/bin/activate
+    pip install -r requirements.txt
+    cp .env.example .env            # DATABASE_URL + BOLETIN_OFICIAL_DATA_DIR
+    psql "$DATABASE_URL" -f db/schema.sql
+    python -m src.ingest            # JSON -> publicaciones
+    python -m src.labeling          # reglas -> etiquetas (target)
+    python -m src.train             # CV, seleccion y guardado del modelo
+    python -m src.evaluate          # metricas, comparacion y figuras
+
+    Notebooks (analisis paso a paso, ejecucion local contra la base):
+      notebooks/01_eda.ipynb
+      notebooks/02_features.ipynb
+      notebooks/03_modelado_evaluacion.ipynb
+
+    Figuras del informe en: reports/figures/
+      balance_clases.png, distribucion_tema.png, distribucion_patagonia.png,
+      longitud_textos.png, top_terminos.png, comparacion_modelos.png,
+      matriz_confusion_logreg_umbral=0.45.png
+
+================================================================================

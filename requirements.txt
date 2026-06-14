@@ -1,0 +1,16 @@
+# Núcleo de datos / ML
+pandas>=2.2
+numpy>=1.26
+scikit-learn>=1.4
+
+# Base de datos (Postgres / Supabase)
+SQLAlchemy>=2.0
+psycopg2-binary>=2.9
+python-dotenv>=1.0
+
+# Notebooks y visualización
+jupyter>=1.0
+matplotlib>=3.8
+
+# Etiquetado asistido (opcional, etapa de labeling)
+# anthropic>=0.40   # descomentar si se usa LLM para pre-etiquetar
